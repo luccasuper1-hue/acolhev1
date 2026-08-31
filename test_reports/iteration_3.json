@@ -1,0 +1,32 @@
+{
+  "summary": "Regression test (frontend-only) of Acolhe prototype after fixes from iteration_2. All 4 previously reported HIGH/MEDIUM defects are FIXED and verified: (1) 'Outros' textarea accepts typing (fill + keyboard typing, value persists via BookingContext.customTopic); (2) booking state propagates end-to-end (Lucas Mendes / Estresse / 15 minutos / Quinta·14:00 / R$ 12 identical in booking-summary, payment-summary and confirmation-details); (3) Home CategoryCard uses react-router navigate — auth preserved (profile button showed 'Escolher este profissional', no /login redirect); (4) ProfilePage duration selector interactive (duration-0 gains 'selected' class, duration-1 loses it); (5) Payment tabs switch panels (pix .fake-qr visible -> after 'Cartão' fake-card-panel visible and fake-qr hidden); (6) Duration filter differentiates: 15 min -> 2 (Rafael, Lucas), 30 min -> 4 (Marina, Camila, Lucas, Beatriz). Full E2E student flow completed through session -> pos-conversa. Session timer advanced 00:00 -> 00:03 in 3s. 'Próxima conversa' card on /app shows 'Lucas Mendes / Quinta · 14:00 · 15 minutos' after confirmation. FAQ 5 items open/close (item 0 is open by default — expected). Business model grid: 3 cards. 375px: no horizontal overflow on /, /app, /app/agendamento; bottom-nav visible. Professional login redirects to /profissional-dashboard with stats [03,08,24] and 3 appointment rows. Invalid credentials show login-error. No console errors captured.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AppShell sidebar on ProfessionalDashboard", "issue": "Sidebar link 'Conversar' is highlighted as active on /profissional-dashboard because the active check uses location.pathname.includes('profissional'); the professional dashboard also reuses the student nav (Início/Conversar/Agenda)", "selector": "[data-testid=\"app-nav-talk\"]", "priority": "LOW"},
+      {"component": "PaymentPage Pix panel", "issue": "Pix panel has no data-testid (only class .fake-qr) while the card panel has data-testid=fake-card-panel — inconsistent testability", "selector": ".fake-qr", "priority": "LOW"},
+      {"component": "BookingPage calendar arrows", "issue": "Buttons data-testid previous-week/next-week only shift the selected day by one (not the week) and the month label 'Novembro 2025' is static while day labels are relative ('Hoje', 'Amanhã')", "selector": "[data-testid=\"next-week\"]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: fix professional dashboard sidebar active state / nav items",
+    "Optional: add data-testid to Pix payment panel",
+    "Optional: remove unused 'durations' array in data.js or use it in the duration filter instead of substring match on p.duration string (substring match is fragile, e.g. '15' would match '150')"
+  ],
+  "critical_code_review_comments": [
+    "ProfessionalsPage duration filter uses p.duration.includes(duration) (substring on a display string) while data.js exposes a clean p.durations array that is never used — replace with p.durations.includes(duration) for correctness.",
+    "App.js keeps all pages in a single file with very long single-line JSX; readability/maintainability is poor even though line count is low. Consider splitting into per-page modules.",
+    "Auth/booking state is in-memory only (documented as intentional): any page reload loses login and booking; acceptable for prototype but blocks deep-linking."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (no backend)", "frontend": "100% of requested regression scenarios passed"},
+  "seed_data_creation": "None (no backend, static demo data)",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "student.demo/student123, professional.demo/professional123 (from /app/memory/test_credentials.md)",
+  "context_for_next_testing_agent": "All 6 regression items validated OK. Never use page.goto after login (in-memory AuthProvider); navigate only via data-testid clicks. Remaining items are cosmetic/low priority: professional dashboard sidebar active state, missing data-testid on Pix panel, calendar arrow semantics.",
+  "rca_of_the_issue": "Previous defects were caused by uncontrolled textarea and hardcoded literals; now resolved by BookingContext (booking.js) plus local state for duration/payment tabs and a real setTimeout-based timer."
+}

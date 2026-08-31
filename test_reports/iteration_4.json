@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only testing (iteration 4) of the Acolhe prototype via the public preview URL. Validated all new features (AcolheMark 3D in hero + confirmation, between-band/brand-quote, /ajuda with 8 FAQ + compare-band + urgent-band, /preciso-ajuda with 3 cards, mood chips on /app, reschedule/cancel on next-session, nav/footer Ajuda + Preciso de ajuda links, 12 categories) and re-ran the full student booking regression (login -> categoria -> topic -> profissional -> duracao -> agendamento -> pagamento -> confirmacao -> sessao -> pos-conversa) plus professional login/dashboard and duration filter. 1 real defect found: horizontal overflow (13px) on Home at 390px caused by .acolhe-mark blobs. Minor: no scroll reset on route change.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AcolheMark (Home hero)", "issue": "Horizontal overflow at 390px: documentElement.scrollWidth=403 vs clientWidth=390. Hiding .acolhe-mark removes the overflow (scrollWidth back to 390). Offending nodes: .blob-b (right=405), .mark-halo (left=-16). Fix: clamp .acolhe-mark-hero insets on mobile or add overflow:hidden/clip to .hero-product (keeping the mark behind .product-window, z-index:0 vs 2 which already works).", "selector": "[data-testid=\"acolhe-3d-mark\"] .blob-b, .mark-halo", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All routes (react-router navigation)", "issues": ["No scroll-to-top on route change: navigating /ajuda (scrollY=1694) -> /preciso-ajuda leaves scrollY=1011, so the new page opens mid-content and the hero/title is off-screen. Add a ScrollToTop effect on location change."]},
+      {"screen": "/profissional-dashboard", "issues": ["Professional dashboard reuses AppShell with the student sidebar/bottom-nav (Inicio/Conversar/Agenda), which links a professional into the student booking flow. Pre-existing, low priority."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix 13px horizontal overflow on Home at 390px caused by .acolhe-mark blobs/halo (clip inside .hero-product or reduce insets under 430px).",
+    "Add scroll-to-top on route change (marketing pages open mid-page after in-app navigation)."
+  ],
+  "critical_code_review_comments": [
+    "App.js keeps every page (Home, InfoPage, HelpPage, EmergencyPage, all app flow pages) in one file with extremely long single-line JSX; it is hard to review/maintain even though line count is low. Recommend splitting into /src/pages/*.jsx.",
+    "AppHome mood state is duplicated: local selectedMoods/moodConfirmed plus BookingProvider.moods; after reset() the band correctly returns, but moodConfirmed is derived only on mount, so it is fine today — keep in mind if reset happens while AppHome is mounted.",
+    "next-session cancel uses window.confirm (native dialog). Works, but a shadcn AlertDialog would be more consistent with the design system.",
+    "No <Route> guard on /app/* for unauthenticated users (only /profissional-dashboard redirects); the flow relies on ProfilePage sending to /login. Acceptable for a prototype but worth noting."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (no backend)", "frontend": "97% (34/35 checks passed; only 390px Home overflow failed)"},
+  "seed_data_creation": "None (in-memory prototype, no backend/DB)",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "student.demo/student123 and professional.demo/professional123 from /app/memory/test_credentials.md - both work",
+  "context_for_next_testing_agent": "Verified in iteration 4: acolhe-3d-mark present in hero (z-index 0 behind .product-window z-index 2, elementFromPoint on window returns window-brand => not covered) and on /app/confirmacao; between-band with exactly 4 .between-node + brand-quote text 'Nem todo momento dificil'; /ajuda 8 help-question-* toggle open/close, compare-band + urgent-band visible, help-go-emergency -> /preciso-ajuda; /preciso-ajuda emergency-title + 3 .emergency-card, emergency-help-link -> /ajuda; nav-help, footer-help, footer-emergency work (also via mobile hamburger); /app mood-band with 6 chips, mood-continue disabled until >=1 chip, selecting 2 chips + continue hides band and greeting becomes 'Vamos comecar pelo que fizer mais sentido pra voce.', mood-skip also hides band; app-emergency-link -> /preciso-ajuda and browser back preserves in-memory state; 12 categories on /app and 12 topic-option-* on /app/assunto (incl. conversar, nao-sei); duration filter 15 => 2 professionals, all => 5; full booking flow propagates professional/duration/day/time/topic to booking-summary and confirmation (title 'Esta combinado.'); session timer runs, end-session -> pos-conversa; next-session shows reschedule-booking + cancel-booking, cancel triggers window.confirm and clears booking, reschedule clears booking and goes to /app/agendamento; professional login -> /profissional-dashboard. IMPORTANT for Playwright: dialog handler must await/schedule d.accept() (use asyncio.ensure_future) otherwise window.confirm blocks the click; also wait_for_selector after route changes instead of counting immediately.",
+  "rca_of_the_issue": "Home 390px overflow: .acolhe-mark uses negative absolute insets (inset:-10% -8% -12% -14%, mobile override -6% -4% -8% -6%) inside .hero-product which has overflow:visible, so .blob-b and .mark-halo extend past the viewport width (right=405, left=-16) producing documentElement.scrollWidth=403 at clientWidth=390. Confirmed by toggling display:none on .acolhe-mark, which restores scrollWidth to 390."
+}

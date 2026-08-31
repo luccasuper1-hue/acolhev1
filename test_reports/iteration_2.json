@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend-only E2E testing of the Acolhe prototype (no backend). Verified Home (hero demo, jornada, categorias, passos, business-model-grid, FAQ 5x open/close, footer), all 5 header nav routes, /profissionais demo form, /instituicoes 'Modelo em construção' + 'Futuro · em validação' chip, unauthenticated student flow (redirect to /login), invalid+valid student login, complete 8-step student journey (/app -> assunto -> profissionais(search/filters/empty state) -> perfil -> agendamento -> pagamento -> confirmacao -> sessao -> pos-conversa), professional login -> dashboard (stats, 3 appointments, availability) + logout + route guard, and 375px responsiveness (bottom-nav, 2-column grid, no horizontal overflow). Core journey works end-to-end; found 4 functional defects (state not propagated through the flow, non-functional duration/payment toggles, dead textarea, auth lost by full page reload from Home categories).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TopicPage (assunto?topic=outros)", "issue": "Textarea is a controlled input hardcoded to empty string (value={custom ? \"\" : \"\"}), so the user cannot type anything. Verified: fill() leaves value ''.", "selector": "[data-testid=\"custom-topic-input\"]", "priority": "HIGH"},
+      {"component": "ProfilePage duration selector", "issue": "Duration buttons are static: 'selected' class is hardcoded to index 1 and there is no onClick, so clicking duration-0/duration-2 changes nothing.", "selector": "[data-testid=\"duration-0\"]", "priority": "MEDIUM"},
+      {"component": "PaymentPage payment tabs", "issue": "Pix/Cartão tabs have no state; 'active' stays on Pix after clicking Cartão and the panel content never changes.", "selector": "[data-testid=\"payment-card\"]", "priority": "MEDIUM"},
+      {"component": "SessionPage / BookingPage controls", "issue": "Timer is a fake toggle (00:00 -> 00:12 only), camera/mic buttons and calendar previous-week/next-week arrows have no handlers (dead controls).", "selector": "[data-testid=\"toggle-camera\"], [data-testid=\"previous-week\"]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Student journey state propagation", "issue": "Chosen professional/topic/time are not carried through the flow. Selected Lucas Mendes (id 4) + topic 'estudos', but booking summary shows 'Profissional Alves' / 'Ansiedade' / '30 minutos' (hardcoded professionals[0]) and pagamento/confirmacao/sessao show 'Profissional 01' with fixed 'Amanhã · 10:30' and R$ 22,00 regardless of the day/time actually selected. AppHome 'Próxima conversa' also always shows 'Nenhuma conversa agendada' after a confirmed booking.", "affected_selectors": ["[data-testid=\"booking-summary\"]", "[data-testid=\"confirmation-details\"]", "[data-testid=\"next-session\"]"]},
+      {"flow": "Auth persistence during navigation", "issue": "Home category cards navigate with window.location.href instead of react-router navigate, forcing a full page reload that wipes the in-memory AuthProvider state. Reproduced: logged-in student clicked Home 'Estresse' card -> after reload the profile CTA reverted to 'Entrar para continuar' (logged out mid-flow).", "affected_selectors": ["[data-testid=\"category-estresse\"]", "[data-testid=\"choose-professional-button\"]"]},
+      {"flow": "Professionals duration filter", "issue": "Duration filter has no effect (all demo professionals have duration '15, 20 ou 30 min'), so selecting 15/20/30 always returns 5 results — filter appears broken to the user.", "affected_selectors": ["[data-testid=\"duration-filter\"]"]}
+    ],
+    "design_issues": [
+      {"screen": "Professional dashboard / general", "issues": ["Stat labels ('Próximos atendimentos', 'Horários disponíveis') and the 'Dados fictícios' chip use very light gray on white — low contrast", "Login/booking input placeholders are very low contrast"]},
+      {"screen": "ProfilePage booking box", "issues": ["3 duration cards in a 2-column grid leave an unbalanced empty slot"]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json"],
+  "action_items": [
+    "Make the 'outros' textarea a real controlled input (useState value + onChange) — currently impossible to type.",
+    "Propagate selected professional/topic/duration/day/time through booking -> payment -> confirmation -> session (query params, router state or context) instead of hardcoded professionals[0] / 'Profissional 01' / 'Amanhã · 10:30'.",
+    "Replace window.location.href in Home CategoryCard (and consider AppShell signOut) with react-router navigate so the in-memory auth session is not destroyed mid-flow.",
+    "Add state to ProfilePage duration selector and PaymentPage Pix/Cartão tabs, or render them as non-interactive display elements.",
+    "Either give demo professionals distinct durations or remove the duration filter (currently a no-op)."
+  ],
+  "critical_code_review_comments": [
+    "App.js packs the entire app into 44 extremely long lines (~2k+ chars per line) — unreadable/unmaintainable; split into components/ files and normal formatting.",
+    "Flow data is duplicated as hardcoded literals in Booking/Payment/Confirmation/Session instead of a single shared booking state — root cause of the state propagation bug.",
+    "TopicPage reads window.location.search directly instead of useSearchParams, which breaks on SPA re-render conventions."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only prototype)", "frontend": "85% (all 13 requested scenarios navigated successfully; 4 functional defects + state propagation issue)"},
+  "seed_data_creation": "None — all data is static demo data in /app/frontend/src/data.js",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "/app/memory/test_credentials.md is EMPTY (no credentials documented). Used credentials from review request/auth.js: student.demo/student123 and professional.demo/professional123 — both work. Main agent should document them in test_credentials.md.",
+  "context_for_next_testing_agent": "Verified working: Home sections incl. business-model-grid + faq-section (faq-answer-0 open by default, all 5 toggle), hero-demo-response, all 5 nav routes with info-page-title, professional demo form inputs+submit, /instituicoes chip, /app accessible unauthenticated, category->topic->professionals->profile navigation, search ('estudos'->2), availability filter ('Hoje'->1), empty state 'zzzz' + clear-search-button, unauth redirect to /login?next=/app/agendamento, invalid login error, student and professional logins, dashboard + logout + /profissional-dashboard guard (redirect-login-link), continue-booking-button disabled until a time is picked, full 8-step flow to /app/pos-conversa, 375px bottom-nav + 2x164px grid + no horizontal overflow on /, /app, /app/agendamento. Never use page.goto after login (in-memory auth); navigate via data-testid links only.",
+  "rca_of_the_issue": "1) custom-topic-input: value={custom ? \"\" : \"\"} always resolves to '' making React reset every keystroke. 2) Booking/Payment/Confirmation/Session components each define their own literals (professionals[0], 'Profissional 01', 'Amanhã · 10:30') with no shared state, so user selections are discarded. 3) Home CategoryCard uses window.location.href which triggers a browser navigation, remounting AuthProvider and resetting user to null."
+}
